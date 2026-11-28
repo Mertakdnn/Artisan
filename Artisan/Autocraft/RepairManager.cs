@@ -149,6 +149,27 @@ namespace Artisan.Autocraft
             DuoLog.Information("[Auto-Mender] Manual Mender repair test queued.");
         }
 
+        internal static void UpdateStandalone()
+        {
+            if (CraftingListUI.Processing || Endurance.Enable)
+                return;
+
+            if (!IsBusyWithMender)
+                return;
+
+            if (!Svc.ClientState.IsLoggedIn || Svc.Objects.LocalPlayer == null)
+                return;
+
+            if (Crafting.CurState != Crafting.State.IdleNormal)
+            {
+                if (PreCrafting.Tasks.Count == 0)
+                    PreCrafting.Tasks.Add((() => PreCrafting.TaskExitCraft(), TimeSpan.FromMilliseconds(200)));
+                return;
+            }
+
+            ProcessRepair();
+        }
+
         internal static void AbortMenderNavigation()
         {
             _forceMenderNow = false;
@@ -605,22 +626,6 @@ namespace Artisan.Autocraft
         {
             bool anyVisible = false;
 
-            var agentModule = AgentModule.Instance();
-            if (agentModule != null)
-            {
-                var repairAgent = agentModule->GetAgentByInternalId(AgentId.Repair);
-                if (repairAgent != null && repairAgent->IsAgentActive())
-                {
-                    repairAgent->Hide();
-                }
-            }
-
-            var agentRepair = AgentRepair.Instance();
-            if (agentRepair != null && agentRepair->IsAgentActive())
-            {
-                agentRepair->Hide();
-            }
-
             if (TryGetAddonByName<AddonTalk>("Talk", out var talkAddon) && talkAddon->AtkUnitBase.IsVisible)
             {
                 anyVisible = true;
@@ -643,6 +648,22 @@ namespace Artisan.Autocraft
                         addon->Close(true);
                     }
                 }
+            }
+
+            var agentModule = AgentModule.Instance();
+            if (agentModule != null)
+            {
+                var repairAgent = agentModule->GetAgentByInternalId(AgentId.Repair);
+                if (repairAgent != null && repairAgent->IsAgentActive())
+                {
+                    repairAgent->Hide();
+                }
+            }
+
+            var agentRepair = AgentRepair.Instance();
+            if (agentRepair != null && agentRepair->IsAgentActive())
+            {
+                agentRepair->Hide();
             }
 
             return anyVisible;
@@ -899,24 +920,27 @@ namespace Artisan.Autocraft
                 {
                     StatusText = "Repairing gear at Mender...";
 
-                    // Wait while FFXIV repair hammer animation flag is active
-                    if (Svc.Condition[ConditionFlag.Occupied39])
-                        return false;
-
+                    // NOTE: Do NOT wait on ConditionFlag.Occupied39 here!
+                    // At an NPC Mender in FFXIV, Occupied39 stays true for the entire time the Repairs window is open.
                     if (DateTime.Now < _nextActionThrottle)
                         return false;
 
-                    // 1. Confirm Gil repair Yes/No dialog when ready
-                    if (TryGetAddonByName<AddonSelectYesno>("SelectYesno", out var yesNoAddon) &&
-                        IsAddonReady(&yesNoAddon->AtkUnitBase))
+                    // 1. Confirm Gil repair Yes/No dialog when open (wait briefly if mid-open animation so we never double-click RepairAll)
+                    if (TryGetAddonByName<AddonSelectYesno>("SelectYesno", out var yesNoAddon) && yesNoAddon != null)
                     {
-                        if (yesNoAddon->YesButton != null && yesNoAddon->YesButton->IsEnabled)
+                        if (IsAddonReady(&yesNoAddon->AtkUnitBase))
                         {
                             LogMender("Clicking Yes on SelectYesno repair prompt.");
                             new AddonMaster.SelectYesno((IntPtr)yesNoAddon).Yes();
                             _confirmedYesNo = true;
                             _yesNoConfirmedAt = DateTime.Now;
                             _nextActionThrottle = DateTime.Now.AddMilliseconds(500);
+                            return false;
+                        }
+
+                        if (yesNoAddon->AtkUnitBase.IsVisible)
+                        {
+                            _nextActionThrottle = DateTime.Now.AddMilliseconds(100);
                             return false;
                         }
                     }
@@ -986,7 +1010,7 @@ namespace Artisan.Autocraft
                         _repairClickAttempts++;
                         LogMender($"Clicking RepairAllButton (attempt {_repairClickAttempts}, minEquipped={minPct}%).");
                         new AddonMaster.Repair((IntPtr)repairAddon).RepairAll();
-                        _nextActionThrottle = DateTime.Now.AddMilliseconds(600);
+                        _nextActionThrottle = DateTime.Now.AddMilliseconds(550);
                         return false;
                     }
 
@@ -1017,8 +1041,9 @@ namespace Artisan.Autocraft
                         return false;
                     }
 
-                    // Wait for NPC QuestEvent lock (ConditionFlag.OccupiedInQuestEvent) to clear before walking away
-                    if (Svc.Condition[ConditionFlag.OccupiedInQuestEvent] && (DateTime.Now - _stateStartTime).TotalSeconds < 6.0)
+                    // Wait for NPC QuestEvent & Repair flags (OccupiedInQuestEvent / Occupied39) to clear before walking away
+                    if ((Svc.Condition[ConditionFlag.OccupiedInQuestEvent] || Svc.Condition[ConditionFlag.Occupied39]) &&
+                        (DateTime.Now - _stateStartTime).TotalSeconds < 6.0)
                     {
                         _nextActionThrottle = DateTime.Now.AddMilliseconds(200);
                         return false;

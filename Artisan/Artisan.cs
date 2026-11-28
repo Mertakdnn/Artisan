@@ -230,6 +230,7 @@ public unsafe class Artisan : IDalamudPlugin
         PreCrafting.Update();
         Endurance.Update();
         BellCycleManager.UpdateAfkMode();
+        RepairManager.UpdateStandalone();
 
         if (cw.RepeatTrial && !Endurance.Enable)
         {

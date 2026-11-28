@@ -18,5 +18,5 @@
   "DownloadLinkInstall": "https://github.com/Mertakdnn/Artisan/releases/latest/download/latest.zip",
   "DownloadLinkUpdate": "https://github.com/Mertakdnn/Artisan/releases/latest/download/latest.zip",
   "DownloadLinkTesting": "https://github.com/Mertakdnn/Artisan/releases/latest/download/latest.zip",
-  "ChangeLog": "4.0.9.1 — Fixed startup crash caused by saving config before ConsumableChecker initialization, migrated repair threshold to 25%, and fixed Mender NPC repair & menu closing."
+  "ChangeLog": "4.0.9.2 — Fixed Mender NPC repair freeze caused by ConditionFlag.Occupied39 staying active throughout NPC Mender interaction."
 }

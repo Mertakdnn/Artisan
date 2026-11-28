@@ -4,6 +4,7 @@ using Artisan.GameInterop;
 using Artisan.RawInformation;
 using Dalamud.Interface.Colors;
 using Dalamud.Interface.Windowing;
+using ECommons.DalamudServices;
 using ECommons.ImGuiMethods;
 using Dalamud.Bindings.ImGui;
 using System;
@@ -168,7 +169,10 @@ namespace Artisan.UI
                     }
                 }
             }
-            catch { }
+            catch (Exception ex)
+            {
+                Svc.Log.Debug($"ProcessingWindow error: {ex}");
+            }
         }
     }
 }

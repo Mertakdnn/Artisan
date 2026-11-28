@@ -623,7 +623,7 @@ namespace Artisan.UI
                         else
                             ImGuiEx.Text(ImGuiColors.HealerGreen, "vnavmesh active");
 
-                        if (CraftingListUI.Processing || Endurance.Enable)
+                        if (Svc.ClientState.IsLoggedIn && !RepairManager.IsBusyWithMender)
                         {
                             if (ImGui.Button("Test Mender Repair Now"))
                             {
