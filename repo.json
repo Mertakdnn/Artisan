@@ -1,0 +1,32 @@
+[
+  {
+    "Author": "Taurenkey (Puni.sh), Mertakdnn",
+    "Name": "Artisan (Auto-Mender)",
+    "InternalName": "Artisan",
+    "AssemblyVersion": "4.0.6.0",
+    "TestingAssemblyVersion": "4.0.6.0",
+    "Description": "Custom Artisan fork featuring automatic nearest Mender NPC pathfinding via vnavmesh, full Armoury Chest repair, and uninterrupted 8-10+ hour crafting list support.",
+    "ApplicableVersion": "any",
+    "RepoUrl": "https://github.com/Mertakdnn/Artisan",
+    "Tags": [
+      "crafting",
+      "repair",
+      "mender"
+    ],
+    "DalamudApiLevel": 15,
+    "LoadRequiredState": 0,
+    "LoadSync": false,
+    "CanUnloadAsync": false,
+    "LoadPriority": 0,
+    "IconUrl": "https://s3.puni.sh/media/plugin/6/icon-3h8wd5b9qr.png",
+    "Punchline": "A 'simple' crafting plugin with automatic Mender navigation & repair.",
+    "Changelog": "4.0.6.0 — Added automatic nearest Mender NPC search & vnavmesh navigation for uninterrupted 8-10+ hour crafting lists, full Equipped + Armoury Chest + Inventory repair in a single visit, and automatic return to starting position.",
+    "AcceptsFeedback": true,
+    "IsHide": "False",
+    "IsTestingExclusive": "False",
+    "LastUpdate": 1795838000,
+    "DownloadLinkInstall": "https://github.com/Mertakdnn/Artisan/releases/latest/download/latest.zip",
+    "DownloadLinkUpdate": "https://github.com/Mertakdnn/Artisan/releases/latest/download/latest.zip",
+    "DownloadLinkTesting": "https://github.com/Mertakdnn/Artisan/releases/latest/download/latest.zip"
+  }
+]

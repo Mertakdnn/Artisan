@@ -303,7 +303,9 @@ namespace Artisan.CraftingLists
             var recipe = LuminaSheets.RecipeSheet[CraftingListUI.CurrentProcessedItem];
             var options = selectedList.Recipes.First(x => x.ID == CraftingListUI.CurrentProcessedItem).ListItemOptions;
             var config = /* options?.CustomConfig ?? */ P.Config.RecipeConfigs.GetValueOrDefault(CraftingListUI.CurrentProcessedItem) ?? new();
-            var needToRepair = selectedList.Repair && RepairManager.GetMinEquippedPercent() < selectedList.RepairPercent && (RepairManager.CanRepairAny() || RepairManager.RepairNPCNearby(out _));
+            var shouldRepair = selectedList.Repair || P.Config.AlwaysRepairInLists;
+            var repairThreshold = selectedList.Repair ? selectedList.RepairPercent : P.Config.DefaultListRepairPercent;
+            var needToRepair = shouldRepair && RepairManager.ShouldTriggerRepair(repairThreshold);
             PreCrafting.CraftType type = (options?.NQOnly ?? false) && recipe.CanQuickSynth && P.ri.HasRecipeCrafted(recipe.RowId) ? PreCrafting.CraftType.Quick : PreCrafting.CraftType.Normal;
 
             if (Crafting.QuickSynthState.Max > 0 && (needToRepair || Crafting.QuickSynthCompleted || selectedList.Materia && Spiritbond.IsSpiritbondReadyAny() && CharacterInfo.MateriaExtractionUnlocked()))
@@ -314,6 +316,16 @@ namespace Artisan.CraftingLists
             if (PreCrafting.Tasks.Count > 0 || Crafting.CurState is not Crafting.State.IdleNormal and not Crafting.State.IdleBetween and not Crafting.State.InvalidState)
             {
                 return;
+            }
+
+            if (RepairManager.IsBusyWithMender)
+            {
+                if (!RepairManager.ProcessRepair(selectedList))
+                {
+                    if (Crafting.CurState != Crafting.State.IdleNormal)
+                        PreCrafting.Tasks.Add((() => PreCrafting.TaskExitCraft(), TimeSpan.FromMilliseconds(200)));
+                    return;
+                }
             }
 
             if (recipe.SecretRecipeBook.RowId != 0)
@@ -422,9 +434,10 @@ namespace Artisan.CraftingLists
                 return;
             }
 
-            if (selectedList.Repair && !RepairManager.ProcessRepair(selectedList))
+            if (shouldRepair && !RepairManager.ProcessRepair(selectedList))
             {
-                PreCrafting.Tasks.Add((() => PreCrafting.TaskExitCraft(), TimeSpan.FromMilliseconds(200)));
+                if (Crafting.CurState != Crafting.State.IdleNormal)
+                    PreCrafting.Tasks.Add((() => PreCrafting.TaskExitCraft(), TimeSpan.FromMilliseconds(200)));
                 return;
             }
 

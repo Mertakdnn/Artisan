@@ -1210,11 +1210,17 @@ internal class ListEditor : Window, IDisposable
 
         ImGuiComponents.HelpMarker($"If enabled, Artisan will automatically repair your gear when any piece reaches the configured repair threshold.\n\nCurrent min gear condition is {RepairManager.GetMinEquippedPercent()}% and cost to repair at a vendor is {RepairManager.GetNPCRepairPrice()} gil.\n\nIf unable to repair with Dark Matter, will try for a nearby repair NPC.");
 
-        if (SelectedList.Repair)
+        if (SelectedList.Repair || P.Config.AlwaysRepairInLists)
         {
             ImGui.PushItemWidth(200);
             if (ImGui.SliderInt("##repairp", ref SelectedList.RepairPercent, 10, 100, "%d%%"))
                 P.Config.Save();
+
+            if (P.Config.AlwaysRepairInLists && !SelectedList.Repair)
+                ImGuiEx.Text(ImGuiColors.HealerGreen, $"Global 'Always auto-repair in Crafting Lists' is active (threshold: {P.Config.DefaultListRepairPercent}%).");
+            if (P.Config.AutoMoveToMender)
+                ImGuiEx.Text(NavmeshIPC.IsEnabled ? ImGuiColors.HealerGreen : ImGuiColors.DalamudYellow,
+                    NavmeshIPC.IsEnabled ? "Auto-Mender navigation enabled (vnavmesh ready)." : "Auto-Mender enabled, but vnavmesh is not loaded.");
         }
 
         if (ImGui.Checkbox("Set new items added to list as quick synth", ref SelectedList.AddAsQuickSynth))

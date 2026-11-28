@@ -86,6 +86,7 @@ namespace Artisan.Autocraft
                 Enable = false;
                 IPCOverride = false;
                 PreCrafting.Tasks.Clear();
+                RepairManager.AbortMenderNavigation();
             }
         }
 
@@ -288,7 +289,7 @@ namespace Artisan.Autocraft
         public static void Update()
         {
             if (!Enable) return;
-            var needToRepair = P.Config.Repair && RepairManager.GetMinEquippedPercent() < P.Config.RepairPercent && (RepairManager.CanRepairAny() || RepairManager.RepairNPCNearby(out _));
+            var needToRepair = P.Config.Repair && RepairManager.ShouldTriggerRepair(P.Config.RepairPercent);
             if ((Crafting.CurState == Crafting.State.QuickCraft && Crafting.QuickSynthCompleted) || needToRepair ||
                 (P.Config.Materia && Spiritbond.IsSpiritbondReadyAny() && CharacterInfo.MateriaExtractionUnlocked()))
             {
@@ -303,6 +304,16 @@ namespace Artisan.Autocraft
                 if (PreCrafting.Tasks.Count > 0)
                 {
                     return;
+                }
+
+                if (RepairManager.IsBusyWithMender)
+                {
+                    if (!RepairManager.ProcessRepair())
+                    {
+                        if (Crafting.CurState != Crafting.State.IdleNormal)
+                            PreCrafting.Tasks.Add((() => PreCrafting.TaskExitCraft(), TimeSpan.FromMilliseconds(200)));
+                        return;
+                    }
                 }
 
                 if ((P.Config.CraftingX && P.Config.CraftX == 0) || PreCrafting.GetNumberCraftable(recipe) == 0)
@@ -350,7 +361,8 @@ namespace Artisan.Autocraft
 
                 if (P.Config.Repair && !RepairManager.ProcessRepair())
                 {
-                    PreCrafting.Tasks.Add((() => PreCrafting.TaskExitCraft(), TimeSpan.FromMilliseconds(200)));
+                    if (Crafting.CurState != Crafting.State.IdleNormal)
+                        PreCrafting.Tasks.Add((() => PreCrafting.TaskExitCraft(), TimeSpan.FromMilliseconds(200)));
                     return;
                 }
 

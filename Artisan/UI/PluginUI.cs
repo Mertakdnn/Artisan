@@ -2,6 +2,7 @@
 using Artisan.CraftingLists;
 using Artisan.CraftingLogic;
 using Artisan.FCWorkshops;
+using Artisan.IPC;
 using Artisan.RawInformation;
 using Artisan.RawInformation.Character;
 using Artisan.UI.KTK;
@@ -602,6 +603,35 @@ namespace Artisan.UI
                 ImGui.TextWrapped($"Repairs");
                 ImGui.Dummy(new Vector2(0, 2f));
                 ImGui.Indent();
+
+                changed |= ImGui.Checkbox($"Automatically walk to nearest Mender NPC (via vnavmesh)", ref P.Config.AutoMoveToMender);
+                ImGuiComponents.HelpMarker("When durability drops below your repair threshold, Artisan will exit crafting stance, automatically locate and walk to the nearest Mender NPC in your zone using vnavmesh, repair your gear with Gil, and resume crafting.");
+
+                if (P.Config.AutoMoveToMender)
+                {
+                    ImGui.Indent();
+                    changed |= ImGui.Checkbox($"Repair all gear at Mender (Equipped + Armoury Chest + Inventory)", ref P.Config.RepairAllGearAtMender);
+                    ImGuiComponents.HelpMarker("Repairs every crafter's tools and gear in your Armoury Chest in a single visit so multi-class 8-10 hour crafting lists don't have to walk back for each job switch.");
+
+                    changed |= ImGui.Checkbox($"Return to starting position after Mender repair", ref P.Config.ReturnAfterMenderRepair);
+                    ImGuiComponents.HelpMarker("Walks back to your original crafting spot after repairing at the Mender.");
+
+                    if (NavmeshIPC.IsEnabled)
+                    {
+                        if (Svc.ClientState.IsLoggedIn && RepairManager.TryFindNearestMenderInZone(out _, out _, out var menderDist))
+                            ImGuiEx.Text(ImGuiColors.HealerGreen, $"vnavmesh active — Nearest Mender in zone: {menderDist:F1}y away");
+                        else
+                            ImGuiEx.Text(ImGuiColors.HealerGreen, "vnavmesh active");
+                    }
+                    else
+                    {
+                        ImGuiEx.Text(ImGuiColors.DalamudYellow, "vnavmesh plugin is not loaded! Enable vnavmesh for automatic walking to Menders.");
+                    }
+                    ImGui.Unindent();
+                }
+
+                changed |= ImGui.Checkbox($"Always auto-repair in Crafting Lists (even if per-list toggle is off)", ref P.Config.AlwaysRepairInLists);
+                ImGuiComponents.HelpMarker("Ensures long crafting lists (including newly imported Teamcraft lists) always trigger automatic repairs using the list's threshold or the default list repair threshold.");
 
                 changed |= ImGui.Checkbox($"Prioritize NPC repairs over self-repairs", ref P.Config.PrioritizeRepairNPC);
                 ImGuiComponents.HelpMarker("When repairing, if a repair NPC is nearby it will try to repair with them instead of self-repairs. Will still try to use self-repairs if no NPC is found and you have the required levels to repair.");

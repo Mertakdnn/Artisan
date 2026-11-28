@@ -69,8 +69,12 @@ namespace Artisan
         public bool DelayRecommendation = false;
         public int RecommendationDelay = 0;
         public bool AbortIfNoFoodPot = false;
-        public bool Repair = false;
-        public bool PrioritizeRepairNPC = false;
+        public bool Repair = true;
+        public bool PrioritizeRepairNPC = true;
+        public bool AutoMoveToMender = true;
+        public bool RepairAllGearAtMender = true;
+        public bool ReturnAfterMenderRepair = true;
+        public bool AlwaysRepairInLists = true;
         public bool DisableEnduranceNoRepair = false;
         public bool DisableListsNoRepair = false;
         public bool QuickSynthMode = false;
@@ -122,7 +126,7 @@ namespace Artisan
         public bool DefaultListMateria = false;
         public bool DefaultListSkip = false;
         public bool DefaultListSkipLiteral = false;
-        public bool DefaultListRepair = false;
+        public bool DefaultListRepair = true;
         public int DefaultListRepairPercent = 50;
         public bool DefaultListQuickSynth = false;
         public bool DefaultAdjustQuantities = true;

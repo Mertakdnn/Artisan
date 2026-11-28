@@ -134,6 +134,7 @@ public unsafe class Artisan : IDalamudPlugin
     {
         Endurance.ToggleEndurance(false);
         CraftingListUI.Processing = false;
+        RepairManager.AbortMenderNavigation();
         RaphaelCache.CurrentCache = [];
         P.PluginUi.RaphaelCacheUI.Table = null;
         Crafting.CurState = Crafting.State.InvalidState;
@@ -190,6 +191,7 @@ public unsafe class Artisan : IDalamudPlugin
             if (flag == ConditionFlag.WaitingForDutyFinder && value)
             {
                 IPC.IPC.StopCraftingRequest = true;
+                RepairManager.AbortMenderNavigation();
                 PreCrafting.Tasks.Clear();
                 PreCrafting.Tasks.Add((() => PreCrafting.TaskExitCraft(), default));
             }
@@ -266,6 +268,7 @@ public unsafe class Artisan : IDalamudPlugin
         AutoRetainerAPI?.Dispose();
 
         //Config.ScriptSolverConfig?.Dispose();
+        RepairManager.AbortMenderNavigation();
         EnduranceCraftWatcher.Dispose();
         PreCrafting.Dispose();
         CraftingProcessor.Dispose();
@@ -464,6 +467,7 @@ public unsafe class Artisan : IDalamudPlugin
         if (Crafting.CurState == Crafting.State.QuickCraft)
             Operations.CloseQuickSynthWindow();
 
+        RepairManager.AbortMenderNavigation();
         PreCrafting.Tasks.Clear();
         PreCrafting.Tasks.Add((() => PreCrafting.TaskExitCraft(), default));
 

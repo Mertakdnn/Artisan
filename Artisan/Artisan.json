@@ -1,16 +1,20 @@
 {
-  "Author": "Taurenkey (Puni.sh)",
-  "Name": "Artisan",
-  "Punchline": "A 'simple' crafting plugin.",
-  "Description": "The all-in-one crafting plugin.",
+  "Author": "Taurenkey (Puni.sh), Mertakdnn",
+  "Name": "Artisan (Auto-Mender)",
+  "Punchline": "A 'simple' crafting plugin with automatic Mender navigation & repair.",
+  "Description": "Custom Artisan fork featuring automatic nearest Mender NPC pathfinding via vnavmesh, full Armoury Chest repair, and uninterrupted 8-10+ hour crafting list support.",
   "InternalName": "Artisan",
   "ApplicableVersion": "any",
   "IconUrl": "https://s3.puni.sh/media/plugin/6/icon-3h8wd5b9qr.png",
   "Tags": [
-    "crafting"
+    "crafting",
+    "repair",
+    "mender"
   ],
-  "RepoUrl": "https://github.com/PunishXIV/Artisan",
+  "RepoUrl": "https://github.com/Mertakdnn/Artisan",
   "DalamudApiLevel": 15,
-  "DownloadLinkTesting": "https://love.puni.sh/plugins/Artisan/Testing/latest.zip",
-  "ChangeLog": "- Make base UI elements easier to read."
+  "DownloadLinkInstall": "https://github.com/Mertakdnn/Artisan/releases/latest/download/latest.zip",
+  "DownloadLinkUpdate": "https://github.com/Mertakdnn/Artisan/releases/latest/download/latest.zip",
+  "DownloadLinkTesting": "https://github.com/Mertakdnn/Artisan/releases/latest/download/latest.zip",
+  "ChangeLog": "- Added automatic nearest Mender NPC search & vnavmesh navigation for uninterrupted long crafting lists.\n- Added full Equipped + Armoury Chest + Inventory repair at Menders and return-to-origin support."
 }
