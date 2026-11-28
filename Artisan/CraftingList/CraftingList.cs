@@ -295,6 +295,12 @@ namespace Artisan.CraftingLists
                 Operations.CloseQuickSynthWindow();
                 PreCrafting.Tasks.Add((() => PreCrafting.TaskExitCraft(), TimeSpan.FromSeconds(5)));
 
+                if (P.Config.EnableHourlyBellCycle && P.Config.ContinueBellAfterListFinishes)
+                {
+                    BellCycleManager.AfkModeActive = true;
+                    DuoLog.Information("[Bell Cycle] Crafting list finished! AFK Hourly Summoning Bell mode remains active (AutoRetainer + Restocky).");
+                }
+
                 if (P.Config.PlaySoundFinishList)
                     Sounds.SoundPlayer.PlaySound();
                 return;
@@ -306,9 +312,10 @@ namespace Artisan.CraftingLists
             var shouldRepair = selectedList.Repair || P.Config.AlwaysRepairInLists;
             var repairThreshold = selectedList.Repair ? selectedList.RepairPercent : P.Config.DefaultListRepairPercent;
             var needToRepair = shouldRepair && RepairManager.ShouldTriggerRepair(repairThreshold);
+            var needBellCycle = P.Config.EnableHourlyBellCycle && BellCycleManager.ShouldTriggerBellCycle();
             PreCrafting.CraftType type = (options?.NQOnly ?? false) && recipe.CanQuickSynth && P.ri.HasRecipeCrafted(recipe.RowId) ? PreCrafting.CraftType.Quick : PreCrafting.CraftType.Normal;
 
-            if (Crafting.QuickSynthState.Max > 0 && (needToRepair || Crafting.QuickSynthCompleted || selectedList.Materia && Spiritbond.IsSpiritbondReadyAny() && CharacterInfo.MateriaExtractionUnlocked()))
+            if (Crafting.QuickSynthState.Max > 0 && (needToRepair || needBellCycle || Crafting.QuickSynthCompleted || selectedList.Materia && Spiritbond.IsSpiritbondReadyAny() && CharacterInfo.MateriaExtractionUnlocked()))
             {
                 Operations.CloseQuickSynthWindow();
             }
@@ -321,6 +328,16 @@ namespace Artisan.CraftingLists
             if (RepairManager.IsBusyWithMender)
             {
                 if (!RepairManager.ProcessRepair(selectedList))
+                {
+                    if (Crafting.CurState != Crafting.State.IdleNormal)
+                        PreCrafting.Tasks.Add((() => PreCrafting.TaskExitCraft(), TimeSpan.FromMilliseconds(200)));
+                    return;
+                }
+            }
+
+            if (BellCycleManager.IsBusy)
+            {
+                if (!BellCycleManager.ProcessBellCycle())
                 {
                     if (Crafting.CurState != Crafting.State.IdleNormal)
                         PreCrafting.Tasks.Add((() => PreCrafting.TaskExitCraft(), TimeSpan.FromMilliseconds(200)));
@@ -435,6 +452,13 @@ namespace Artisan.CraftingLists
             }
 
             if (shouldRepair && !RepairManager.ProcessRepair(selectedList))
+            {
+                if (Crafting.CurState != Crafting.State.IdleNormal)
+                    PreCrafting.Tasks.Add((() => PreCrafting.TaskExitCraft(), TimeSpan.FromMilliseconds(200)));
+                return;
+            }
+
+            if (P.Config.EnableHourlyBellCycle && !BellCycleManager.ProcessBellCycle())
             {
                 if (Crafting.CurState != Crafting.State.IdleNormal)
                     PreCrafting.Tasks.Add((() => PreCrafting.TaskExitCraft(), TimeSpan.FromMilliseconds(200)));

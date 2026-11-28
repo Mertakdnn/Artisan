@@ -22,10 +22,7 @@ namespace Artisan.UI
 
         public override bool DrawConditions()
         {
-            if (CraftingListUI.Processing)
-                return true;
-
-            return false;
+            return CraftingListUI.Processing || BellCycleManager.AfkModeActive;
         }
 
         public override void PreDraw()
@@ -54,11 +51,6 @@ namespace Artisan.UI
                 {
                     CraftingListFunctions.ProcessList(CraftingListUI.selectedList);
 
-                    //if (ImGuiEx.AddHeaderIcon("OpenConfig", FontAwesomeIcon.Cog, new ImGuiEx.HeaderIconOptions() { Tooltip = "Open Config" }))
-                    //{
-                    //    P.PluginUi.IsOpen = true;
-                    //}
-
                     ImGui.Text($"Now Processing: {CraftingListUI.selectedList.Name}");
                     ImGui.Separator();
                     ImGui.Spacing();
@@ -71,11 +63,21 @@ namespace Artisan.UI
                         string duration = CraftingListFunctions.ListEndTime == TimeSpan.Zero ? "Unknown" : string.Format("{0:D2}d {1:D2}h {2:D2}m {3:D2}s", CraftingListFunctions.ListEndTime.Days, CraftingListFunctions.ListEndTime.Hours, CraftingListFunctions.ListEndTime.Minutes, CraftingListFunctions.ListEndTime.Seconds);
                         ImGuiEx.TextV($"Approximate Remaining Duration: {duration}");
 
+                        if (P.Config.EnableHourlyBellCycle)
+                        {
+                            var nextBell = BellCycleManager.GetTimeUntilNextCycle();
+                            ImGuiEx.TextV($"Next Bell Cycle (AutoRetainer + Restocky): {nextBell.Minutes:D2}m {nextBell.Seconds:D2}s");
+                        }
+
                         if (!string.IsNullOrEmpty(RepairManager.StatusText))
                         {
                             ImGuiEx.TextV(ImGuiColors.DalamudYellow, $"Auto-Mender: {RepairManager.StatusText}");
                         }
 
+                        if (!string.IsNullOrEmpty(BellCycleManager.StatusText))
+                        {
+                            ImGuiEx.TextV(ImGuiColors.DalamudYellow, $"Bell Cycle: {BellCycleManager.StatusText}");
+                        }
                     }
 
                     if (!CraftingListFunctions.Paused)
@@ -87,6 +89,7 @@ namespace Artisan.UI
                             CraftingListFunctions.CLTM.Abort();
                             PreCrafting.Tasks.Clear();
                             RepairManager.AbortMenderNavigation();
+                            BellCycleManager.AbortBellCycle();
                         }
                     }
                     else
@@ -108,11 +111,51 @@ namespace Artisan.UI
                     {
                         CraftingListUI.Processing = false;
                         CraftingListFunctions.Paused = false;
+                        BellCycleManager.AfkModeActive = false;
                         P.TM.Abort();
                         CraftingListFunctions.CLTM.Abort();
                         PreCrafting.Tasks.Clear();
                         RepairManager.AbortMenderNavigation();
+                        BellCycleManager.AbortBellCycle();
                         Crafting.CraftFinished -= CraftingListUI.UpdateListTimer;
+                    }
+
+                    if (P.Config.EnableHourlyBellCycle && !BellCycleManager.IsBusy)
+                    {
+                        ImGui.SameLine();
+                        if (ImGui.Button("Bell Now"))
+                        {
+                            BellCycleManager.TriggerNow();
+                        }
+                    }
+                }
+                else if (BellCycleManager.AfkModeActive)
+                {
+                    ImGuiEx.Text(ImGuiColors.HealerGreen, "AFK Hourly Bell Mode Active (AutoRetainer + Restocky)");
+                    ImGui.Separator();
+                    ImGui.Spacing();
+
+                    var nextBell = BellCycleManager.GetTimeUntilNextCycle();
+                    ImGuiEx.TextV($"Next Summoning Bell Cycle: {(int)nextBell.TotalMinutes:D2}m {nextBell.Seconds:D2}s");
+
+                    if (!string.IsNullOrEmpty(BellCycleManager.StatusText))
+                    {
+                        ImGuiEx.TextV(ImGuiColors.DalamudYellow, $"Status: {BellCycleManager.StatusText}");
+                    }
+
+                    if (!BellCycleManager.IsBusy)
+                    {
+                        if (ImGui.Button("Run Bell Now"))
+                        {
+                            BellCycleManager.TriggerNow();
+                        }
+                        ImGui.SameLine();
+                    }
+
+                    if (ImGui.Button("Stop AFK Bell Mode"))
+                    {
+                        BellCycleManager.AfkModeActive = false;
+                        BellCycleManager.AbortBellCycle();
                     }
                 }
             }

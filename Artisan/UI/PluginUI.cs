@@ -643,6 +643,69 @@ namespace Artisan.UI
 
                 ImGui.Unindent();
                 ImGui.Dummy(new Vector2(0, 2f));
+                ImGui.TextWrapped($"Summoning Bell Automation (AutoRetainer & Restocky)");
+                ImGui.Dummy(new Vector2(0, 2f));
+                ImGui.Indent();
+
+                changed |= ImGui.Checkbox("Automatically click nearest Summoning Bell every hour (AutoRetainer + Restocky)", ref P.Config.EnableHourlyBellCycle);
+                ImGuiComponents.HelpMarker("Pauses between crafts on the configured interval, opens the nearest Summoning Bell so AutoRetainer sends retainers on Quick Exploration and Restocky reprices & restocks market items, then closes the bell and resumes crafting.");
+
+                if (P.Config.EnableHourlyBellCycle)
+                {
+                    ImGui.Indent();
+                    ImGui.PushItemWidth(250);
+                    changed |= ImGui.SliderInt("Bell cycle interval (minutes)###BellInterval", ref P.Config.BellCycleIntervalMinutes, 15, 120);
+
+                    changed |= ImGui.Checkbox("Smart sync with AutoRetainer Quick Exploration timers", ref P.Config.SyncBellWithVentures);
+                    ImGuiComponents.HelpMarker("Triggers when retainers finish Quick Exploration (waiting up to 2 minutes if a second retainer finishes right behind the first) and avoids clicking the bell seconds before a venture completes.");
+
+                    changed |= ImGui.Checkbox("Walk to nearest Summoning Bell automatically (via vnavmesh)", ref P.Config.AutoMoveToBell);
+                    if (P.Config.AutoMoveToBell)
+                    {
+                        changed |= ImGui.Checkbox("Return to starting position after Bell cycle", ref P.Config.ReturnAfterBellCycle);
+                    }
+
+                    changed |= ImGui.Checkbox("Keep hourly Bell cycles active even after Crafting List finishes (AFK Mode)", ref P.Config.ContinueBellAfterListFinishes);
+                    changed |= ImGui.Checkbox("Close Restocky main window after Bell cycle completes", ref P.Config.CloseRestockyWindowAfterBell);
+
+                    ImGuiEx.Text(BellCycleManager.IsAutoRetainerLoaded ? ImGuiColors.HealerGreen : ImGuiColors.DalamudYellow,
+                        BellCycleManager.IsAutoRetainerLoaded ? "AutoRetainer: Loaded" : "AutoRetainer: Not loaded");
+                    ImGui.SameLine();
+                    ImGuiEx.Text(BellCycleManager.IsRestockyLoaded ? ImGuiColors.HealerGreen : ImGuiColors.DalamudYellow,
+                        BellCycleManager.IsRestockyLoaded ? " | Restocky: Loaded" : " | Restocky: Not loaded");
+
+                    if (Svc.ClientState.IsLoggedIn && BellCycleManager.TryFindNearestBell(out _, out _, out var bellDist))
+                    {
+                        ImGuiEx.Text(ImGuiColors.HealerGreen, $"Nearest Summoning Bell: {bellDist:F1}y away");
+                    }
+
+                    if (ImGui.Button("Run Bell Cycle Now"))
+                    {
+                        BellCycleManager.TriggerNow();
+                    }
+                    ImGui.SameLine();
+                    if (!BellCycleManager.AfkModeActive)
+                    {
+                        if (ImGui.Button("Start Standalone AFK Bell Mode"))
+                        {
+                            BellCycleManager.AfkModeActive = true;
+                            BellCycleManager.ResetScheduleOnStart();
+                        }
+                    }
+                    else
+                    {
+                        if (ImGui.Button("Stop Standalone AFK Bell Mode"))
+                        {
+                            BellCycleManager.AfkModeActive = false;
+                            BellCycleManager.AbortBellCycle();
+                        }
+                    }
+
+                    ImGui.Unindent();
+                }
+
+                ImGui.Unindent();
+                ImGui.Dummy(new Vector2(0, 2f));
                 ImGui.TextWrapped($"Sounds");
                 ImGui.Dummy(new Vector2(0, 2f));
                 ImGui.Indent();

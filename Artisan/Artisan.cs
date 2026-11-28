@@ -134,7 +134,9 @@ public unsafe class Artisan : IDalamudPlugin
     {
         Endurance.ToggleEndurance(false);
         CraftingListUI.Processing = false;
+        BellCycleManager.AfkModeActive = false;
         RepairManager.AbortMenderNavigation();
+        BellCycleManager.AbortBellCycle();
         RaphaelCache.CurrentCache = [];
         P.PluginUi.RaphaelCacheUI.Table = null;
         Crafting.CurState = Crafting.State.InvalidState;
@@ -192,6 +194,7 @@ public unsafe class Artisan : IDalamudPlugin
             {
                 IPC.IPC.StopCraftingRequest = true;
                 RepairManager.AbortMenderNavigation();
+                BellCycleManager.AbortBellCycle();
                 PreCrafting.Tasks.Clear();
                 PreCrafting.Tasks.Add((() => PreCrafting.TaskExitCraft(), default));
             }
@@ -225,6 +228,7 @@ public unsafe class Artisan : IDalamudPlugin
         //SimpleTweaks.DisableImprovedLogTweak();
         PreCrafting.Update();
         Endurance.Update();
+        BellCycleManager.UpdateAfkMode();
 
         if (cw.RepeatTrial && !Endurance.Enable)
         {
@@ -269,6 +273,7 @@ public unsafe class Artisan : IDalamudPlugin
 
         //Config.ScriptSolverConfig?.Dispose();
         RepairManager.AbortMenderNavigation();
+        BellCycleManager.AbortBellCycle();
         EnduranceCraftWatcher.Dispose();
         PreCrafting.Dispose();
         CraftingProcessor.Dispose();
@@ -311,6 +316,28 @@ public unsafe class Artisan : IDalamudPlugin
         {
             P.Config.AutoMode = !P.Config.AutoMode;
             P.Config.Save();
+            return;
+        }
+
+        if (firstArg.ToLower() == "bell")
+        {
+            var action = subcommands.Length >= 2 ? subcommands[1].ToLower() : "now";
+            if (action == "stop")
+            {
+                BellCycleManager.AfkModeActive = false;
+                BellCycleManager.AbortBellCycle();
+                DuoLog.Information("[Bell Cycle] Stopped AFK Bell mode.");
+            }
+            else if (action == "start")
+            {
+                BellCycleManager.AfkModeActive = true;
+                BellCycleManager.ResetScheduleOnStart();
+                DuoLog.Information("[Bell Cycle] Started AFK Hourly Bell mode (AutoRetainer + Restocky).");
+            }
+            else
+            {
+                BellCycleManager.TriggerNow();
+            }
             return;
         }
         if (subcommands.Length >= 2)
@@ -468,6 +495,7 @@ public unsafe class Artisan : IDalamudPlugin
             Operations.CloseQuickSynthWindow();
 
         RepairManager.AbortMenderNavigation();
+        BellCycleManager.AbortBellCycle();
         PreCrafting.Tasks.Clear();
         PreCrafting.Tasks.Add((() => PreCrafting.TaskExitCraft(), default));
 

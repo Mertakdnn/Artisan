@@ -78,6 +78,8 @@ namespace Artisan.Autocraft
         {
             if (RecipeID > 0 && enable)
             {
+                BellCycleManager.AfkModeActive = false;
+                BellCycleManager.ResetScheduleOnStart();
                 Enable = enable;
             }
             else if (Enable)
@@ -87,6 +89,7 @@ namespace Artisan.Autocraft
                 IPCOverride = false;
                 PreCrafting.Tasks.Clear();
                 RepairManager.AbortMenderNavigation();
+                BellCycleManager.AbortBellCycle();
             }
         }
 
@@ -290,7 +293,8 @@ namespace Artisan.Autocraft
         {
             if (!Enable) return;
             var needToRepair = P.Config.Repair && RepairManager.ShouldTriggerRepair(P.Config.RepairPercent);
-            if ((Crafting.CurState == Crafting.State.QuickCraft && Crafting.QuickSynthCompleted) || needToRepair ||
+            var needBellCycle = P.Config.EnableHourlyBellCycle && BellCycleManager.ShouldTriggerBellCycle();
+            if ((Crafting.CurState == Crafting.State.QuickCraft && Crafting.QuickSynthCompleted) || needToRepair || needBellCycle ||
                 (P.Config.Materia && Spiritbond.IsSpiritbondReadyAny() && CharacterInfo.MateriaExtractionUnlocked()))
             {
                 Operations.CloseQuickSynthWindow();
@@ -309,6 +313,16 @@ namespace Artisan.Autocraft
                 if (RepairManager.IsBusyWithMender)
                 {
                     if (!RepairManager.ProcessRepair())
+                    {
+                        if (Crafting.CurState != Crafting.State.IdleNormal)
+                            PreCrafting.Tasks.Add((() => PreCrafting.TaskExitCraft(), TimeSpan.FromMilliseconds(200)));
+                        return;
+                    }
+                }
+
+                if (BellCycleManager.IsBusy)
+                {
+                    if (!BellCycleManager.ProcessBellCycle())
                     {
                         if (Crafting.CurState != Crafting.State.IdleNormal)
                             PreCrafting.Tasks.Add((() => PreCrafting.TaskExitCraft(), TimeSpan.FromMilliseconds(200)));
@@ -360,6 +374,13 @@ namespace Artisan.Autocraft
                 }
 
                 if (P.Config.Repair && !RepairManager.ProcessRepair())
+                {
+                    if (Crafting.CurState != Crafting.State.IdleNormal)
+                        PreCrafting.Tasks.Add((() => PreCrafting.TaskExitCraft(), TimeSpan.FromMilliseconds(200)));
+                    return;
+                }
+
+                if (P.Config.EnableHourlyBellCycle && !BellCycleManager.ProcessBellCycle())
                 {
                     if (Crafting.CurState != Crafting.State.IdleNormal)
                         PreCrafting.Tasks.Add((() => PreCrafting.TaskExitCraft(), TimeSpan.FromMilliseconds(200)));

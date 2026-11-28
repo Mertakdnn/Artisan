@@ -199,6 +199,8 @@ namespace Artisan.CraftingLists
 
             CraftingListFunctions.ListEndTime = GetListTimer(selectedList);
             Crafting.CraftFinished += UpdateListTimer;
+            BellCycleManager.AfkModeActive = false;
+            BellCycleManager.ResetScheduleOnStart();
             Processing = true;
             Endurance.ToggleEndurance(false);
         }

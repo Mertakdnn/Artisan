@@ -75,6 +75,13 @@ namespace Artisan
         public bool RepairAllGearAtMender = true;
         public bool ReturnAfterMenderRepair = true;
         public bool AlwaysRepairInLists = true;
+        public bool EnableHourlyBellCycle = true;
+        public int BellCycleIntervalMinutes = 60;
+        public bool SyncBellWithVentures = true;
+        public bool AutoMoveToBell = true;
+        public bool ReturnAfterBellCycle = true;
+        public bool ContinueBellAfterListFinishes = true;
+        public bool CloseRestockyWindowAfterBell = true;
         public bool DisableEnduranceNoRepair = false;
         public bool DisableListsNoRepair = false;
         public bool QuickSynthMode = false;

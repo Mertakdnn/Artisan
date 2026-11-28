@@ -1,20 +1,22 @@
 {
   "Author": "Taurenkey (Puni.sh), Mertakdnn",
   "Name": "Artisan (Auto-Mender)",
-  "Punchline": "A 'simple' crafting plugin with automatic Mender navigation & repair.",
-  "Description": "Custom Artisan fork featuring automatic nearest Mender NPC pathfinding via vnavmesh, full Armoury Chest repair, and uninterrupted 8-10+ hour crafting list support.",
+  "Punchline": "A 'simple' crafting plugin with Auto-Mender, AutoRetainer & Restocky automation.",
+  "Description": "Custom Artisan fork featuring automatic nearest Mender NPC pathfinding via vnavmesh, full Armoury Chest repair, hourly Summoning Bell automation for AutoRetainer & Restocky, and uninterrupted 8-10+ hour crafting list support.",
   "InternalName": "Artisan",
   "ApplicableVersion": "any",
   "IconUrl": "https://s3.puni.sh/media/plugin/6/icon-3h8wd5b9qr.png",
   "Tags": [
     "crafting",
     "repair",
-    "mender"
+    "mender",
+    "retainer",
+    "restocky"
   ],
   "RepoUrl": "https://github.com/Mertakdnn/Artisan",
   "DalamudApiLevel": 15,
   "DownloadLinkInstall": "https://github.com/Mertakdnn/Artisan/releases/latest/download/latest.zip",
   "DownloadLinkUpdate": "https://github.com/Mertakdnn/Artisan/releases/latest/download/latest.zip",
   "DownloadLinkTesting": "https://github.com/Mertakdnn/Artisan/releases/latest/download/latest.zip",
-  "ChangeLog": "- Added automatic nearest Mender NPC search & vnavmesh navigation for uninterrupted long crafting lists.\n- Added full Equipped + Armoury Chest + Inventory repair at Menders and return-to-origin support."
+  "ChangeLog": "- Added hourly Summoning Bell automation for AutoRetainer (Quick Exploration) & Restocky (reprice + restock), with smart venture timer sync and post-list AFK mode.\n- Added automatic nearest Mender NPC search & vnavmesh navigation + full Armoury Chest repair."
 }
