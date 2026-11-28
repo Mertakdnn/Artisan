@@ -244,7 +244,14 @@ namespace Artisan
             }
 
             MigratedRepairThreshold25 = true;
-            Svc.PluginInterface.SavePluginConfig(this);
+            try
+            {
+                Svc.PluginInterface.SavePluginConfig(this);
+            }
+            catch (Exception e)
+            {
+                Svc.Log.Error($"Failed to save migrated config: {e}");
+            }
         }
 
         public static Configuration Load()
@@ -257,8 +264,6 @@ namespace Artisan
                 var version = (int?)json["Version"] ?? 0;
                 ConvertConfig(json, version);
                 var loadedConfig = json.ToObject<Configuration>() ?? new();
-
-                loadedConfig.EnsureRepairThreshold25Migration();
                 RaphaelCache.LoadRaphaelCache(loadedConfig, false);
 
                 return loadedConfig;
@@ -266,7 +271,6 @@ namespace Artisan
             catch (Exception e)
             {
                 Svc.Log.Error($"Failed to load config from {Svc.PluginInterface.ConfigFile.FullName}: {e}");
-                fallback.EnsureRepairThreshold25Migration();
                 return fallback;
             }
         }

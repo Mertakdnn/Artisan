@@ -18,5 +18,5 @@
   "DownloadLinkInstall": "https://github.com/Mertakdnn/Artisan/releases/latest/download/latest.zip",
   "DownloadLinkUpdate": "https://github.com/Mertakdnn/Artisan/releases/latest/download/latest.zip",
   "DownloadLinkTesting": "https://github.com/Mertakdnn/Artisan/releases/latest/download/latest.zip",
-  "ChangeLog": "4.0.9.0 — Fixed 25% repair threshold migration in Artisan.json and rewrote Mender NPC repair + clean menu exit sequence (AddonMaster.Repair + SelectYesno + AgentRepair.Hide + FireCallbackInt(-1) + QuestEvent wait)."
+  "ChangeLog": "4.0.9.1 — Fixed startup crash caused by saving config before ConsumableChecker initialization, migrated repair threshold to 25%, and fixed Mender NPC repair & menu closing."
 }
