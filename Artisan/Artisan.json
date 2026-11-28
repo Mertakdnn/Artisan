@@ -18,5 +18,5 @@
   "DownloadLinkInstall": "https://github.com/Mertakdnn/Artisan/releases/latest/download/latest.zip",
   "DownloadLinkUpdate": "https://github.com/Mertakdnn/Artisan/releases/latest/download/latest.zip",
   "DownloadLinkTesting": "https://github.com/Mertakdnn/Artisan/releases/latest/download/latest.zip",
-  "ChangeLog": "- Added hourly Summoning Bell automation for AutoRetainer (Quick Exploration) & Restocky (reprice + restock), with smart venture timer sync and post-list AFK mode.\n- Added automatic nearest Mender NPC search & vnavmesh navigation + full Armoury Chest repair."
+  "ChangeLog": "4.0.8.0 — Fixed Mender NPC repair execution (native RepairEquipped + all Armoury Chest categories) and fixed Mender window closing so it immediately returns to crafting. Updated default & existing repair thresholds to 25%."
 }

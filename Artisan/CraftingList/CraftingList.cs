@@ -45,7 +45,7 @@ namespace Artisan.CraftingLists
 
         public bool Repair { get; set; }
 
-        public int RepairPercent = 50;
+        public int RepairPercent = 25;
 
         public bool AddAsQuickSynth;
     }
@@ -68,7 +68,7 @@ namespace Artisan.CraftingLists
 
         public bool Repair { get; set; }
 
-        public int RepairPercent = 50;
+        public int RepairPercent = 25;
 
         public bool AddAsQuickSynth;
 

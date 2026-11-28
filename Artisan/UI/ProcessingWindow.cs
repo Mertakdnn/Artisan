@@ -128,6 +128,15 @@ namespace Artisan.UI
                             BellCycleManager.TriggerNow();
                         }
                     }
+
+                    if (P.Config.AutoMoveToMender && !RepairManager.IsBusyWithMender)
+                    {
+                        ImGui.SameLine();
+                        if (ImGui.Button("Mender Now"))
+                        {
+                            RepairManager.TriggerMenderNow();
+                        }
+                    }
                 }
                 else if (BellCycleManager.AfkModeActive)
                 {

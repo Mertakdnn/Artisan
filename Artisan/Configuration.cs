@@ -95,7 +95,8 @@ namespace Artisan
         public bool EnduranceStopFail = false;
         public bool EnduranceStopNQ = false;
 
-        public int RepairPercent = 50;
+        public int RepairPercent = 25;
+        public bool MigratedRepairThreshold25 = false;
 
         public Dictionary<ulong, ulong> RetainerIDs = new Dictionary<ulong, ulong>();
         public HashSet<ulong> UnavailableRetainerIDs = new HashSet<ulong>();
@@ -134,7 +135,7 @@ namespace Artisan
         public bool DefaultListSkip = false;
         public bool DefaultListSkipLiteral = false;
         public bool DefaultListRepair = true;
-        public int DefaultListRepairPercent = 50;
+        public int DefaultListRepairPercent = 25;
         public bool DefaultListQuickSynth = false;
         public bool DefaultAdjustQuantities = true;
         public bool ResetTimesToAdd = false;
@@ -232,6 +233,19 @@ namespace Artisan
                 var version = (int?)json["Version"] ?? 0;
                 ConvertConfig(json, version);
                 var loadedConfig = json.ToObject<Configuration>() ?? new();
+
+                if (!loadedConfig.MigratedRepairThreshold25)
+                {
+                    loadedConfig.RepairPercent = 25;
+                    loadedConfig.DefaultListRepairPercent = 25;
+                    foreach (var list in loadedConfig.NewCraftingLists)
+                    {
+                        if (list.RepairPercent == 50)
+                            list.RepairPercent = 25;
+                    }
+                    loadedConfig.MigratedRepairThreshold25 = true;
+                    Svc.PluginInterface.SavePluginConfig(loadedConfig);
+                }
 
                 RaphaelCache.LoadRaphaelCache(loadedConfig, false);
 

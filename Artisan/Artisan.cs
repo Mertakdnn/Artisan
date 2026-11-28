@@ -319,6 +319,12 @@ public unsafe class Artisan : IDalamudPlugin
             return;
         }
 
+        if (firstArg.ToLower() == "mender")
+        {
+            RepairManager.TriggerMenderNow();
+            return;
+        }
+
         if (firstArg.ToLower() == "bell")
         {
             var action = subcommands.Length >= 2 ? subcommands[1].ToLower() : "now";

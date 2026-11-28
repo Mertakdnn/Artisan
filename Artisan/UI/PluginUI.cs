@@ -622,6 +622,14 @@ namespace Artisan.UI
                             ImGuiEx.Text(ImGuiColors.HealerGreen, $"vnavmesh active — Nearest Mender in zone: {menderDist:F1}y away");
                         else
                             ImGuiEx.Text(ImGuiColors.HealerGreen, "vnavmesh active");
+
+                        if (CraftingListUI.Processing || Endurance.Enable)
+                        {
+                            if (ImGui.Button("Test Mender Repair Now"))
+                            {
+                                RepairManager.TriggerMenderNow();
+                            }
+                        }
                     }
                     else
                     {
