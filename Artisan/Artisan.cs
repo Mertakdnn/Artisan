@@ -128,6 +128,7 @@ public unsafe class Artisan : IDalamudPlugin
         PluginUi.OpenWindow = OpenWindow.Main;  
         Svc.Framework.RunOnFrameworkThread(() => { NCA = new(); NLB = new(); });
         ConvertCraftingLists();
+        P.Config.EnsureRepairThreshold25Migration();
     }
 
     private void OnLogout(int type, int code)

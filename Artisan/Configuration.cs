@@ -223,6 +223,30 @@ namespace Artisan
             Svc.PluginInterface.SavePluginConfig(this);
         }
 
+        public void EnsureRepairThreshold25Migration()
+        {
+            if (MigratedRepairThreshold25)
+                return;
+
+            RepairPercent = 25;
+            DefaultListRepairPercent = 25;
+
+            foreach (var list in CraftingLists)
+            {
+                if (list.RepairPercent == 50)
+                    list.RepairPercent = 25;
+            }
+
+            foreach (var list in NewCraftingLists)
+            {
+                if (list.RepairPercent == 50)
+                    list.RepairPercent = 25;
+            }
+
+            MigratedRepairThreshold25 = true;
+            Svc.PluginInterface.SavePluginConfig(this);
+        }
+
         public static Configuration Load()
         {
             var fallback = Svc.PluginInterface.GetPluginConfig() as Configuration ?? new();
@@ -234,19 +258,7 @@ namespace Artisan
                 ConvertConfig(json, version);
                 var loadedConfig = json.ToObject<Configuration>() ?? new();
 
-                if (!loadedConfig.MigratedRepairThreshold25)
-                {
-                    loadedConfig.RepairPercent = 25;
-                    loadedConfig.DefaultListRepairPercent = 25;
-                    foreach (var list in loadedConfig.NewCraftingLists)
-                    {
-                        if (list.RepairPercent == 50)
-                            list.RepairPercent = 25;
-                    }
-                    loadedConfig.MigratedRepairThreshold25 = true;
-                    Svc.PluginInterface.SavePluginConfig(loadedConfig);
-                }
-
+                loadedConfig.EnsureRepairThreshold25Migration();
                 RaphaelCache.LoadRaphaelCache(loadedConfig, false);
 
                 return loadedConfig;
@@ -254,6 +266,7 @@ namespace Artisan
             catch (Exception e)
             {
                 Svc.Log.Error($"Failed to load config from {Svc.PluginInterface.ConfigFile.FullName}: {e}");
+                fallback.EnsureRepairThreshold25Migration();
                 return fallback;
             }
         }

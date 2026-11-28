@@ -18,16 +18,17 @@ using FFXIVClientStructs.FFXIV.Client.Game;
 using FFXIVClientStructs.FFXIV.Client.Game.Control;
 using FFXIVClientStructs.FFXIV.Client.UI;
 using FFXIVClientStructs.FFXIV.Client.UI.Agent;
+using FFXIVClientStructs.FFXIV.Component.GUI;
 using Lumina.Data.Files;
 using Lumina.Data.Parsing.Layer;
 using Lumina.Excel.Sheets;
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Numerics;
 using static ECommons.GenericHelpers;
 using GameObjectStruct = FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject;
-using NativeRepairManager = FFXIVClientStructs.FFXIV.Client.Game.RepairManager;
 
 namespace Artisan.Autocraft
 {
@@ -96,9 +97,9 @@ namespace Artisan.Autocraft
         private static Vector3 _originPosition;
         private static uint _originTerritory;
         private static bool _hasOrigin;
-        private static bool _equippedRepairSent;
-        private static int _equippedRepairAttempts;
-        private static int _armouryCategoryIndex;
+        private static bool _confirmedYesNo;
+        private static DateTime _yesNoConfirmedAt = DateTime.MinValue;
+        private static int _repairClickAttempts;
         private static int _closeWindowAttempts;
         private static bool _forceMenderNow;
         private static DateTime _menderFailureCooldownUntil = DateTime.MinValue;
@@ -108,13 +109,43 @@ namespace Artisan.Autocraft
         private static DateTime _nextActionThrottle;
         private static DateTime _nextRetry;
 
+        private static readonly string[] MenderAddonsToClose =
+        [
+            "SelectYesno",
+            "Repair",
+            "SelectIconString",
+            "SelectString",
+        ];
+
         internal static bool IsBusyWithMender => _menderState != MenderNavState.Idle || _forceMenderNow;
         internal static string StatusText { get; private set; } = string.Empty;
+
+        private static void LogMender(string message)
+        {
+            Svc.Log.Information($"[Auto-Mender] {message}");
+            try
+            {
+                var dir = P?.Config?.ConfigDirectory?.FullName;
+                if (!string.IsNullOrEmpty(dir))
+                {
+                    var logPath = Path.Combine(dir, "auto-mender.log");
+                    var fi = new FileInfo(logPath);
+                    if (fi.Exists && fi.Length > 2 * 1024 * 1024)
+                        File.WriteAllText(logPath, string.Empty);
+                    File.AppendAllText(logPath, $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}] {message}{Environment.NewLine}");
+                }
+            }
+            catch
+            {
+                // Ignore file logging errors
+            }
+        }
 
         internal static void TriggerMenderNow()
         {
             _forceMenderNow = true;
             _menderFailureCooldownUntil = DateTime.MinValue;
+            LogMender("Manual Mender repair test queued.");
             DuoLog.Information("[Auto-Mender] Manual Mender repair test queued.");
         }
 
@@ -123,13 +154,14 @@ namespace Artisan.Autocraft
             _forceMenderNow = false;
             if (_menderState != MenderNavState.Idle)
             {
+                LogMender($"Aborting Mender navigation from state {_menderState}.");
                 NavmeshIPC.Stop();
                 YesAlready.Unlock();
                 _menderState = MenderNavState.Idle;
                 _hasOrigin = false;
-                _equippedRepairSent = false;
-                _equippedRepairAttempts = 0;
-                _armouryCategoryIndex = 0;
+                _confirmedYesNo = false;
+                _yesNoConfirmedAt = DateTime.MinValue;
+                _repairClickAttempts = 0;
                 _closeWindowAttempts = 0;
                 StatusText = string.Empty;
             }
@@ -569,16 +601,18 @@ namespace Artisan.Autocraft
             return TryGetAddonByName<AddonRepair>("Repair", out var repairAddon) && repairAddon->AtkUnitBase.IsVisible;
         }
 
-        private static void ForceCloseRepairWindows()
+        private static bool CloseMenderAddonsCleanly(bool allowForceClose)
         {
-            if (TryGetAddonByName<AddonSelectYesno>("SelectYesno", out var yesNo) && yesNo->AtkUnitBase.IsVisible)
-            {
-                yesNo->AtkUnitBase.Close(true);
-            }
+            bool anyVisible = false;
 
-            if (TryGetAddonByName<AddonRepair>("Repair", out var repairAddon) && repairAddon->AtkUnitBase.IsVisible)
+            var agentModule = AgentModule.Instance();
+            if (agentModule != null)
             {
-                repairAddon->AtkUnitBase.Close(true);
+                var repairAgent = agentModule->GetAgentByInternalId(AgentId.Repair);
+                if (repairAgent != null && repairAgent->IsAgentActive())
+                {
+                    repairAgent->Hide();
+                }
             }
 
             var agentRepair = AgentRepair.Instance();
@@ -587,15 +621,31 @@ namespace Artisan.Autocraft
                 agentRepair->Hide();
             }
 
-            if (TryGetAddonByName<AddonSelectIconString>("SelectIconString", out var iconStr) && iconStr->AtkUnitBase.IsVisible)
+            if (TryGetAddonByName<AddonTalk>("Talk", out var talkAddon) && talkAddon->AtkUnitBase.IsVisible)
             {
-                iconStr->AtkUnitBase.Close(true);
+                anyVisible = true;
+                new AddonMaster.Talk((IntPtr)talkAddon).Click();
             }
 
-            if (TryGetAddonByName<AddonSelectString>("SelectString", out var selStr) && selStr->AtkUnitBase.IsVisible)
+            foreach (var addonName in MenderAddonsToClose)
             {
-                selStr->AtkUnitBase.Close(true);
+                if (TryGetAddonByName<AtkUnitBase>(addonName, out var addon) && addon != null && addon->IsVisible)
+                {
+                    anyVisible = true;
+                    if (IsAddonReady(addon))
+                    {
+                        addon->FireCallbackInt(-1);
+                    }
+
+                    if (allowForceClose)
+                    {
+                        addon->FireCloseCallback();
+                        addon->Close(true);
+                    }
+                }
             }
+
+            return anyVisible;
         }
 
         private static bool TrySelectRepairDialogOption(uint npcBaseId)
@@ -604,10 +654,12 @@ namespace Artisan.Autocraft
                 IsAddonReady(&addonSelectIconString->AtkUnitBase))
             {
                 var master = new AddonMaster.SelectIconString((IntPtr)addonSelectIconString);
-                foreach (var entry in master.Entries)
+                var entries = master.Entries;
+                foreach (var entry in entries)
                 {
                     if (RepairMenuKeywords.Any(k => entry.Text.Contains(k, StringComparison.OrdinalIgnoreCase)))
                     {
+                        LogMender($"Selecting SelectIconString entry '{entry.Text}'.");
                         entry.Select();
                         return true;
                     }
@@ -616,9 +668,16 @@ namespace Artisan.Autocraft
                 if (npcBaseId != 0 && Svc.Data.Excel.GetSheet<ENpcBase>().TryGetRow(npcBaseId, out var enpcRow))
                 {
                     var index = GenericHelpers.IndexOf(enpcRow.ENpcData, x => x.RowId == RepairShopHandlerId);
+                    if (index >= 0 && index < entries.Length)
+                    {
+                        LogMender($"Selecting SelectIconString index {index} ('{entries[index].Text}').");
+                        entries[index].Select();
+                        return true;
+                    }
                     if (index >= 0)
                     {
-                        Callback.Fire(&addonSelectIconString->AtkUnitBase, true, index);
+                        LogMender($"Firing SelectIconString callback index {index}.");
+                        addonSelectIconString->AtkUnitBase.FireCallbackInt(index);
                         return true;
                     }
                 }
@@ -632,6 +691,7 @@ namespace Artisan.Autocraft
                 {
                     if (RepairMenuKeywords.Any(k => entry.Text.Contains(k, StringComparison.OrdinalIgnoreCase)))
                     {
+                        LogMender($"Selecting SelectString entry '{entry.Text}'.");
                         entry.Select();
                         return true;
                     }
@@ -673,12 +733,13 @@ namespace Artisan.Autocraft
                     float dist = Vector3.Distance(playerPos, _targetPosition);
                     float dy = MathF.Abs(playerPos.Y - _targetPosition.Y);
 
-                    if (liveNpc != null && liveNpc.IsTargetable() && dist <= 4.8f && dy <= 3.5f)
+                    if (liveNpc != null && liveNpc.IsTargetable() && dist <= 4.0f && dy <= 3.5f && !Svc.Condition[ConditionFlag.Jumping])
                     {
                         NavmeshIPC.Stop();
+                        LogMender($"Arrived at Mender {liveNpc.Name} (dist={dist:F2}y). Opening repair menu.");
                         _menderState = MenderNavState.InteractingWithMender;
                         _stateStartTime = DateTime.Now;
-                        _nextActionThrottle = DateTime.Now.AddMilliseconds(300);
+                        _nextActionThrottle = DateTime.Now.AddMilliseconds(350);
                         StatusText = "Opening Mender repair menu...";
                         return false;
                     }
@@ -689,6 +750,7 @@ namespace Artisan.Autocraft
                         StatusText = prog >= 0 ? $"Building navmesh ({prog * 100f:F0}%)..." : "Waiting for vnavmesh...";
                         if ((DateTime.Now - _stateStartTime).TotalSeconds > 60)
                         {
+                            LogMender("vnavmesh did not become ready within 60s.");
                             DuoLog.Warning("[Auto-Mender] vnavmesh did not become ready in time.");
                             AbortMenderNavigation();
                         }
@@ -711,10 +773,12 @@ namespace Artisan.Autocraft
                                 _stateStartTime = DateTime.Now;
                                 _lastProgressTime = DateTime.Now;
                                 _lastRecordedDistance = nextDist;
+                                LogMender($"Switching to alternate Mender {nextId} at {nextPos} ({nextDist:F1}y).");
                                 DuoLog.Information($"[Auto-Mender] Switching to alternate Mender ({nextDist:F1}y away)...");
                                 return false;
                             }
 
+                            LogMender("Could not reach any Mender in this zone.");
                             DuoLog.Warning("[Auto-Mender] Could not reach any Mender in this zone.");
                             if (_hasOrigin && Vector3.Distance(playerPos, _originPosition) > 2.5f)
                             {
@@ -743,7 +807,7 @@ namespace Artisan.Autocraft
 
                     if (DateTime.Now >= _nextActionThrottle && !NavmeshIPC.IsRunning() && !NavmeshIPC.PathfindInProgress())
                     {
-                        if (!NavmeshIPC.MoveCloseTo(_targetPosition, false, 3.2f))
+                        if (!NavmeshIPC.MoveCloseTo(_targetPosition, false, 2.8f))
                         {
                             var nearestPt = NavmeshIPC.NearestPoint(_targetPosition, 5f, 5f);
                             if (nearestPt.HasValue)
@@ -761,13 +825,14 @@ namespace Artisan.Autocraft
                 {
                     StatusText = "Opening Mender repair menu...";
 
-                    if (RepairWindowOpen())
+                    if (TryGetAddonByName<AddonRepair>("Repair", out var readyRepairAddon) && IsAddonReady(&readyRepairAddon->AtkUnitBase))
                     {
+                        LogMender($"Repair window ready! minEquipped={GetMinEquippedPercent()}%, gil={GetGilCount()}, cost={GetNPCRepairPrice(false)}.");
                         _menderState = MenderNavState.RepairingAtMender;
                         _stateStartTime = DateTime.Now;
-                        _equippedRepairSent = false;
-                        _equippedRepairAttempts = 0;
-                        _armouryCategoryIndex = 0;
+                        _confirmedYesNo = false;
+                        _yesNoConfirmedAt = DateTime.MinValue;
+                        _repairClickAttempts = 0;
                         _nextActionThrottle = DateTime.Now.AddMilliseconds(300);
                         return false;
                     }
@@ -799,7 +864,7 @@ namespace Artisan.Autocraft
                     if (liveNpc != null)
                     {
                         float dist = Vector3.Distance(playerPos, liveNpc.Position);
-                        if (dist > 6.5f && P.Config.AutoMoveToMender && NavmeshIPC.IsEnabled)
+                        if (dist > 5.8f && P.Config.AutoMoveToMender && NavmeshIPC.IsEnabled)
                         {
                             _targetPosition = liveNpc.Position;
                             _menderState = MenderNavState.MovingToMender;
@@ -809,15 +874,22 @@ namespace Artisan.Autocraft
                             return false;
                         }
 
-                        Svc.Targets.Target = liveNpc;
-                        TargetSystem.Instance()->InteractWithObject((GameObjectStruct*)liveNpc.Address, false);
-                        _nextActionThrottle = DateTime.Now.AddMilliseconds(800);
+                        if (!Svc.Condition[ConditionFlag.OccupiedInQuestEvent] || (DateTime.Now - _stateStartTime).TotalSeconds > 4.0)
+                        {
+                            LogMender($"Interacting with Mender '{liveNpc.Name}' (BaseId={liveNpc.BaseId}, dist={dist:F2}y).");
+                            Svc.Targets.Target = liveNpc;
+                            TargetSystem.Instance()->InteractWithObject((GameObjectStruct*)liveNpc.Address, false);
+                            _nextActionThrottle = DateTime.Now.AddMilliseconds(1000);
+                        }
                     }
 
                     if ((DateTime.Now - _stateStartTime).TotalSeconds > 20)
                     {
+                        LogMender("Timed out opening Mender repair window; closing and aborting.");
                         BlacklistMender(_targetNpcBaseId, _targetPosition);
-                        AbortMenderNavigation();
+                        _menderState = MenderNavState.ClosingRepairWindow;
+                        _closeWindowAttempts = 0;
+                        _stateStartTime = DateTime.Now;
                     }
 
                     return false;
@@ -827,28 +899,61 @@ namespace Artisan.Autocraft
                 {
                     StatusText = "Repairing gear at Mender...";
 
-                    // Wait while game repair animation is active
+                    // Wait while FFXIV repair hammer animation flag is active
                     if (Svc.Condition[ConditionFlag.Occupied39])
                         return false;
 
                     if (DateTime.Now < _nextActionThrottle)
                         return false;
 
-                    // 1. Always confirm Yes/No Gil prompt immediately if shown
+                    // 1. Confirm Gil repair Yes/No dialog when ready
                     if (TryGetAddonByName<AddonSelectYesno>("SelectYesno", out var yesNoAddon) &&
-                        yesNoAddon->AtkUnitBase.IsVisible &&
-                        yesNoAddon->YesButton != null &&
-                        yesNoAddon->YesButton->IsEnabled)
+                        IsAddonReady(&yesNoAddon->AtkUnitBase))
                     {
-                        new AddonMaster.SelectYesno((IntPtr)yesNoAddon).Yes();
-                        _nextActionThrottle = DateTime.Now.AddMilliseconds(550);
+                        if (yesNoAddon->YesButton != null && yesNoAddon->YesButton->IsEnabled)
+                        {
+                            LogMender("Clicking Yes on SelectYesno repair prompt.");
+                            new AddonMaster.SelectYesno((IntPtr)yesNoAddon).Yes();
+                            _confirmedYesNo = true;
+                            _yesNoConfirmedAt = DateTime.Now;
+                            _nextActionThrottle = DateTime.Now.AddMilliseconds(500);
+                            return false;
+                        }
+                    }
+
+                    // 2. Once Yes has been clicked, wait for SelectYesno to close and durability to update
+                    if (_confirmedYesNo)
+                    {
+                        bool yesNoStillOpen = TryGetAddonByName<AtkUnitBase>("SelectYesno", out var ynCheck) && ynCheck != null && ynCheck->IsVisible;
+                        if (yesNoStillOpen)
+                        {
+                            if ((DateTime.Now - _yesNoConfirmedAt).TotalSeconds > 1.5)
+                            {
+                                _confirmedYesNo = false;
+                            }
+                            return false;
+                        }
+
+                        int currentMinPct = GetMinEquippedPercent();
+                        if (currentMinPct >= 99 || (DateTime.Now - _yesNoConfirmedAt).TotalSeconds > 2.5)
+                        {
+                            LogMender($"Repair completed (minEquipped={currentMinPct}%). Closing Mender window.");
+                            _menderState = MenderNavState.ClosingRepairWindow;
+                            _closeWindowAttempts = 0;
+                            _stateStartTime = DateTime.Now;
+                            _nextActionThrottle = DateTime.Now.AddMilliseconds(250);
+                            return false;
+                        }
+
                         return false;
                     }
 
+                    // 3. Ensure Repair window is open & ready
                     if (!TryGetAddonByName<AddonRepair>("Repair", out var repairAddon) || !IsAddonReady(&repairAddon->AtkUnitBase))
                     {
                         if ((DateTime.Now - _stateStartTime).TotalSeconds > 10)
                         {
+                            LogMender("Repair addon no longer ready after 10s; moving to ClosingRepairWindow.");
                             _menderState = MenderNavState.ClosingRepairWindow;
                             _closeWindowAttempts = 0;
                             _stateStartTime = DateTime.Now;
@@ -856,50 +961,36 @@ namespace Artisan.Autocraft
                         return false;
                     }
 
-                    var nativeRM = NativeRepairManager.Instance();
+                    bool btnEnabled = repairAddon->RepairAllButton != null && repairAddon->RepairAllButton->IsEnabled;
+                    int minPct = GetMinEquippedPercent();
 
-                    // 2. Repair Equipped Gear first
-                    if (GetMinEquippedPercent() < 100 && _equippedRepairAttempts < 4 && GetGilCount() >= GetNPCRepairPrice(false))
+                    if (minPct >= 100 || !btnEnabled)
                     {
-                        _equippedRepairAttempts++;
-                        _equippedRepairSent = true;
-
-                        // Use both native RepairEquipped(false) (NPC repair) and UI RepairAllButton fallback
-                        if (_equippedRepairAttempts % 2 == 1 && nativeRM != null)
+                        // Give UI list 1.2s after opening to enable RepairAllButton if gear is < 100%
+                        if (minPct < 100 && _repairClickAttempts == 0 && (DateTime.Now - _stateStartTime).TotalSeconds < 1.2)
                         {
-                            nativeRM->RepairEquipped(false);
-                        }
-                        else if (repairAddon->RepairAllButton != null && repairAddon->RepairAllButton->IsEnabled)
-                        {
-                            new AddonMaster.Repair((IntPtr)repairAddon).RepairAll();
-                        }
-                        else if (nativeRM != null)
-                        {
-                            nativeRM->RepairEquipped(false);
+                            _nextActionThrottle = DateTime.Now.AddMilliseconds(250);
+                            return false;
                         }
 
+                        LogMender($"No further repair needed or button disabled (minEquipped={minPct}%, btnEnabled={btnEnabled}). Closing window.");
+                        _menderState = MenderNavState.ClosingRepairWindow;
+                        _closeWindowAttempts = 0;
+                        _stateStartTime = DateTime.Now;
+                        _nextActionThrottle = DateTime.Now.AddMilliseconds(250);
+                        return false;
+                    }
+
+                    if (_repairClickAttempts < 8 && GetGilCount() >= GetNPCRepairPrice(false))
+                    {
+                        _repairClickAttempts++;
+                        LogMender($"Clicking RepairAllButton (attempt {_repairClickAttempts}, minEquipped={minPct}%).");
+                        new AddonMaster.Repair((IntPtr)repairAddon).RepairAll();
                         _nextActionThrottle = DateTime.Now.AddMilliseconds(600);
                         return false;
                     }
 
-                    // 3. Repair all Armoury Chest & Inventory categories (Main/OffHand, Head/Body/Hands, Legs/Feet, Ears/Neck, Wrist/Ring, Inventory)
-                    if (P.Config.RepairAllGearAtMender && nativeRM != null)
-                    {
-                        while (_armouryCategoryIndex < CategoryContainers.Length)
-                        {
-                            int cat = _armouryCategoryIndex;
-                            _armouryCategoryIndex++;
-
-                            if (ContainersNeedRepair(CategoryContainers[cat], 100) && GetGilCount() >= 500)
-                            {
-                                nativeRM->RepairAllItems(false, cat, 0);
-                                _nextActionThrottle = DateTime.Now.AddMilliseconds(450);
-                                return false;
-                            }
-                        }
-                    }
-
-                    // 4. All repairs complete -> close window!
+                    LogMender($"Stopping repair attempts (attempts={_repairClickAttempts}, gil={GetGilCount()}, cost={GetNPCRepairPrice(false)}). Closing window.");
                     _menderState = MenderNavState.ClosingRepairWindow;
                     _closeWindowAttempts = 0;
                     _stateStartTime = DateTime.Now;
@@ -914,31 +1005,32 @@ namespace Artisan.Autocraft
                     if (DateTime.Now < _nextActionThrottle)
                         return false;
 
-                    bool anyOpen = RepairWindowOpen() ||
-                        (TryGetAddonByName<AddonSelectYesno>("SelectYesno", out var yn) && yn->AtkUnitBase.IsVisible);
+                    Svc.Targets.Target = null;
+                    bool allowForce = _closeWindowAttempts >= 6;
+                    bool anyOpen = CloseMenderAddonsCleanly(allowForce);
 
-                    if (anyOpen && _closeWindowAttempts < 6)
+                    if (anyOpen && _closeWindowAttempts < 10)
                     {
                         _closeWindowAttempts++;
-                        ForceCloseRepairWindows();
+                        LogMender($"Closing Mender addons (attempt {_closeWindowAttempts}, force={allowForce}).");
                         _nextActionThrottle = DateTime.Now.AddMilliseconds(350);
                         return false;
                     }
 
-                    if (anyOpen)
+                    // Wait for NPC QuestEvent lock (ConditionFlag.OccupiedInQuestEvent) to clear before walking away
+                    if (Svc.Condition[ConditionFlag.OccupiedInQuestEvent] && (DateTime.Now - _stateStartTime).TotalSeconds < 6.0)
                     {
-                        ForceCloseRepairWindows();
-                    }
-
-                    if (PreCrafting.Occupied() && (DateTime.Now - _stateStartTime).TotalSeconds < 3.0)
+                        _nextActionThrottle = DateTime.Now.AddMilliseconds(200);
                         return false;
+                    }
 
                     YesAlready.Unlock();
 
                     int finalMinPct = GetMinEquippedPercent();
-                    if (finalMinPct < repairPercent && !_equippedRepairSent)
+                    if (finalMinPct < repairPercent)
                     {
                         _menderFailureCooldownUntil = DateTime.Now.AddMinutes(3);
+                        LogMender($"Durability still {finalMinPct}% (< {repairPercent}%). Applying 3m Mender cooldown to prevent looping.");
                         DuoLog.Warning($"[Auto-Mender] Could not repair gear (durability still {finalMinPct}%). Cooling down Mender retries for 3m.");
                     }
 
@@ -954,6 +1046,7 @@ namespace Artisan.Autocraft
                         _lastProgressTime = DateTime.Now;
                         _lastRecordedDistance = retDist;
                         _nextActionThrottle = DateTime.Now;
+                        LogMender($"Repair finished (minEquipped={finalMinPct}%). Returning to origin {_originPosition} ({retDist:F1}y).");
                         DuoLog.Information($"[Auto-Mender] Repair finished (min durability: {finalMinPct}%). Returning to crafting spot ({retDist:F1}y)...");
                         return false;
                     }
@@ -962,6 +1055,7 @@ namespace Artisan.Autocraft
                     _hasOrigin = false;
                     StatusText = string.Empty;
                     _nextRetry = DateTime.Now.AddMilliseconds(400);
+                    LogMender($"Repair finished in-place (minEquipped={finalMinPct}%). Resuming crafting.");
                     DuoLog.Information($"[Auto-Mender] Repair finished (min durability: {finalMinPct}%)! Resuming crafting.");
                     return true;
                 }
@@ -988,6 +1082,7 @@ namespace Artisan.Autocraft
                         _hasOrigin = false;
                         StatusText = string.Empty;
                         _nextRetry = DateTime.Now.AddMilliseconds(350);
+                        LogMender("Returned to crafting spot! Resuming crafting.");
                         DuoLog.Information("[Auto-Mender] Returned to crafting spot. Resuming crafting!");
                         return true;
                     }
@@ -1001,6 +1096,7 @@ namespace Artisan.Autocraft
                             _hasOrigin = false;
                             StatusText = string.Empty;
                             _nextRetry = DateTime.Now.AddMilliseconds(350);
+                            LogMender($"Stopped within {dist:F1}y of crafting spot; resuming crafting.");
                             return true;
                         }
 
@@ -1010,6 +1106,7 @@ namespace Artisan.Autocraft
                             _menderState = MenderNavState.Idle;
                             _hasOrigin = false;
                             StatusText = string.Empty;
+                            LogMender("Return path stalled near crafting spot; resuming crafting here.");
                             DuoLog.Warning("[Auto-Mender] Stopped near crafting spot; resuming crafting here.");
                             return true;
                         }
@@ -1024,6 +1121,7 @@ namespace Artisan.Autocraft
                         _menderState = MenderNavState.Idle;
                         _hasOrigin = false;
                         StatusText = string.Empty;
+                        LogMender("Return to origin timed out after 90s; resuming crafting.");
                         return true;
                     }
 
@@ -1064,7 +1162,7 @@ namespace Artisan.Autocraft
                 if (TryGetAddonByName<AddonRepair>("Repair", out var r) && r->AtkUnitBase.IsVisible)
                 {
                     if (DateTime.Now < _nextRetry) return false;
-                    ForceCloseRepairWindows();
+                    CloseMenderAddonsCleanly(false);
                     _nextRetry = DateTime.Now.Add(TimeSpan.FromMilliseconds(500));
                     return false;
                 }
@@ -1092,34 +1190,40 @@ namespace Artisan.Autocraft
                     YesAlready.Lock();
                     _targetNpcBaseId = nearNpc.BaseId;
                     _targetPosition = nearNpc.Position;
-                    _hasOrigin = false;
-                    _equippedRepairSent = false;
-                    _equippedRepairAttempts = 0;
-                    _armouryCategoryIndex = 0;
+                    _confirmedYesNo = false;
+                    _yesNoConfirmedAt = DateTime.MinValue;
+                    _repairClickAttempts = 0;
+                    _closeWindowAttempts = 0;
                     _stateStartTime = DateTime.Now;
                     _nextActionThrottle = DateTime.Now;
                     _menderState = MenderNavState.InteractingWithMender;
                     StatusText = "Opening nearby Mender repair menu...";
+                    LogMender($"Nearby Mender '{nearNpc.Name}' found (minEquipped={GetMinEquippedPercent()}%, threshold={repairPercent}%, manual={manualTrigger}).");
                     return false;
                 }
 
                 if (P.Config.AutoMoveToMender && NavmeshIPC.IsEnabled && TryFindNearestMenderInZone(out var menderId, out var menderPos, out var menderDist))
                 {
                     YesAlready.Lock();
-                    _originPosition = Svc.Objects.LocalPlayer!.Position;
-                    _originTerritory = Svc.ClientState.TerritoryType;
-                    _hasOrigin = P.Config.ReturnAfterMenderRepair;
+                    if (!_hasOrigin)
+                    {
+                        _originPosition = Svc.Objects.LocalPlayer!.Position;
+                        _originTerritory = Svc.ClientState.TerritoryType;
+                        _hasOrigin = P.Config.ReturnAfterMenderRepair;
+                    }
                     _targetNpcBaseId = menderId;
                     _targetPosition = menderPos;
-                    _equippedRepairSent = false;
-                    _equippedRepairAttempts = 0;
-                    _armouryCategoryIndex = 0;
+                    _confirmedYesNo = false;
+                    _yesNoConfirmedAt = DateTime.MinValue;
+                    _repairClickAttempts = 0;
+                    _closeWindowAttempts = 0;
                     _stateStartTime = DateTime.Now;
                     _lastProgressTime = DateTime.Now;
                     _lastRecordedDistance = menderDist;
                     _nextActionThrottle = DateTime.Now;
                     _menderState = MenderNavState.MovingToMender;
                     StatusText = $"Walking to Mender ({menderDist:F1}y)...";
+                    LogMender($"Starting walk to Mender {menderId} at {menderPos} ({menderDist:F1}y). Origin={_originPosition}, minEquipped={GetMinEquippedPercent()}%, threshold={repairPercent}%, manual={manualTrigger}.");
                     DuoLog.Information($"[Auto-Mender] Gear durability at {GetMinEquippedPercent()}% (threshold {repairPercent}%). Walking to nearest Mender ({menderDist:F1}y away)...");
                     return false;
                 }

@@ -1,10 +1,10 @@
-[
+﻿[
     {
         "Author":  "Taurenkey (Puni.sh), Mertakdnn",
         "Name":  "Artisan (Auto-Mender)",
         "InternalName":  "Artisan",
-        "AssemblyVersion":  "4.0.8.0",
-        "TestingAssemblyVersion":  "4.0.8.0",
+        "AssemblyVersion":  "4.0.9.0",
+        "TestingAssemblyVersion":  "4.0.9.0",
         "Description":  "Custom Artisan fork featuring automatic nearest Mender NPC pathfinding via vnavmesh, full Armoury Chest repair, hourly Summoning Bell automation for AutoRetainer \u0026 Restocky, and uninterrupted 8-10+ hour crafting list support.",
         "ApplicableVersion":  "any",
         "RepoUrl":  "https://github.com/Mertakdnn/Artisan",
@@ -22,11 +22,11 @@
         "LoadPriority":  0,
         "IconUrl":  "https://s3.puni.sh/media/plugin/6/icon-3h8wd5b9qr.png",
         "Punchline":  "A \u0027simple\u0027 crafting plugin with Auto-Mender, AutoRetainer \u0026 Restocky automation.",
-        "Changelog":  "4.0.8.0 — Fixed Mender NPC repair execution (native RepairEquipped + all Armoury Chest categories) and fixed Mender window closing so it immediately returns to crafting. Updated default \u0026 existing repair thresholds to 25%.",
+        "Changelog":  "4.0.9.0 — Fixed 25% repair threshold migration in Artisan.json and rewrote Mender NPC repair + clean menu exit sequence.",
         "AcceptsFeedback":  true,
         "IsHide":  "False",
         "IsTestingExclusive":  "False",
-        "LastUpdate":  1795876175,
+        "LastUpdate":  1795881049,
         "DownloadLinkInstall":  "https://github.com/Mertakdnn/Artisan/releases/latest/download/latest.zip",
         "DownloadLinkUpdate":  "https://github.com/Mertakdnn/Artisan/releases/latest/download/latest.zip",
         "DownloadLinkTesting":  "https://github.com/Mertakdnn/Artisan/releases/latest/download/latest.zip"

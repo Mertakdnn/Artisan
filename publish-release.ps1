@@ -17,7 +17,6 @@ if ($Version -ne "") {
 }
 
 dotnet build "Artisan\Artisan.csproj" -c Release
-dotnet build "Artisan\Artisan.csproj" -c Debug
 
 $generatedJson = Get-Content "Artisan\bin\Release\Artisan\Artisan.json" -Raw | ConvertFrom-Json
 $ver = $generatedJson.AssemblyVersion
